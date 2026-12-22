@@ -1,0 +1,346 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Security Primitives ----
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'byijosue026@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    // ---- Entity Validators ----
+    function isValidUserCreate(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'role',
+          'subscriptionPlan', 'subscriptionStatus',
+          'onboardingCompleted', 'accountStatus',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'role',
+          'subscriptionPlan', 'subscriptionStatus',
+          'onboardingCompleted', 'accountStatus',
+          'preferredIndustry', 'preferredNameType',
+          'createdAt', 'updatedAt', 'lastLoginAt'
+        ])
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isBoundedString(data.email, 3, 254)
+        && isBoundedString(data.displayName, 1, 120)
+        && isOptionalString(data, 'photoURL', 512)
+        && data.role == 'user'
+        && data.subscriptionPlan == 'free'
+        && data.subscriptionStatus == 'active'
+        && data.onboardingCompleted is bool
+        && data.accountStatus == 'active'
+        && isOptionalString(data, 'preferredIndustry', 120)
+        && isOptionalString(data, 'preferredNameType', 120)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidUserUpdate(data) {
+      return isBoundedString(data.displayName, 1, 120)
+        && isOptionalString(data, 'photoURL', 512)
+        && isOptionalString(data, 'preferredIndustry', 120)
+        && isOptionalString(data, 'preferredNameType', 120)
+        && data.onboardingCompleted is bool
+        && data.updatedAt == request.time;
+    }
+
+    function isValidWorkspace(data) {
+      return data.keys().hasAll(['workspaceId', 'ownerId', 'name', 'industry', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'ownerId', 'name', 'description', 'industry', 'createdAt', 'updatedAt'])
+        && isValidId(data.workspaceId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.name, 1, 100)
+        && isOptionalString(data, 'description', 500)
+        && isBoundedString(data.industry, 1, 120)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['projectId', 'workspaceId', 'ownerId', 'projectName', 'industry', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['projectId', 'workspaceId', 'ownerId', 'projectName', 'industry', 'description', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.projectId)
+        && isValidId(data.workspaceId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.projectName, 1, 120)
+        && isBoundedString(data.industry, 1, 120)
+        && isOptionalString(data, 'description', 800)
+        && data.status in ['active', 'archived', 'completed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGeneratedName(data) {
+      return data.keys().hasAll(['nameId', 'ownerId', 'projectId', 'name', 'explanation', 'namingStyle', 'createdAt'])
+        && data.keys().hasOnly(['nameId', 'ownerId', 'projectId', 'name', 'explanation', 'namingStyle', 'industry', 'pronunciation', 'positioning', 'similarNotes', 'createdAt'])
+        && isValidId(data.nameId)
+        && isValidId(data.projectId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.name, 1, 80)
+        && isBoundedString(data.explanation, 1, 1000)
+        && isBoundedString(data.namingStyle, 1, 60)
+        && isOptionalString(data, 'industry', 120)
+        && isOptionalString(data, 'pronunciation', 120)
+        && isOptionalString(data, 'positioning', 500)
+        && isOptionalString(data, 'similarNotes', 500)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidResearchReport(data) {
+      return data.keys().hasAll(['reportId', 'ownerId', 'projectId', 'candidateName', 'riskScore', 'riskCategory', 'coveragePercentage', 'researchedAt', 'expiresAt'])
+        && data.keys().hasOnly(['reportId', 'ownerId', 'projectId', 'candidateName', 'domainResults', 'socialResults', 'trademarkResults', 'webResults', 'similarNames', 'riskScore', 'riskCategory', 'coveragePercentage', 'evidence', 'summary', 'researchedAt', 'expiresAt'])
+        && isValidId(data.reportId)
+        && isValidId(data.projectId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.candidateName, 1, 80)
+        && data.riskScore is number && data.riskScore >= 0 && data.riskScore <= 100
+        && data.riskCategory in ['Low risk', 'Moderate risk', 'High risk', 'Insufficient data']
+        && data.coveragePercentage is number && data.coveragePercentage >= 0 && data.coveragePercentage <= 100
+        && isOptionalString(data, 'summary', 1500)
+        && data.researchedAt is timestamp
+        && data.expiresAt is timestamp;
+    }
+
+    function isValidComparison(data) {
+      return data.keys().hasAll(['comparisonId', 'ownerId', 'projectId', 'candidateNames', 'createdAt'])
+        && data.keys().hasOnly(['comparisonId', 'ownerId', 'projectId', 'title', 'candidateNames', 'comparisonResults', 'createdAt'])
+        && isValidId(data.comparisonId)
+        && isValidId(data.projectId)
+        && data.ownerId == request.auth.uid
+        && isOptionalString(data, 'title', 120)
+        && data.candidateNames is list && data.candidateNames.size() >= 1 && data.candidateNames.size() <= 10
+        && data.candidateNames[0] is string
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotificationUpdate(data) {
+      return data.read is bool;
+    }
+
+    function isValidSupportTicket(data) {
+      return data.keys().hasAll(['ticketId', 'ownerId', 'subject', 'message', 'status', 'priority', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ticketId', 'ownerId', 'subject', 'message', 'status', 'priority', 'adminResponse', 'createdAt', 'updatedAt'])
+        && isValidId(data.ticketId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.subject, 3, 160)
+        && isBoundedString(data.message, 10, 2000)
+        && data.status in ['open', 'in_progress', 'resolved', 'closed']
+        && data.priority in ['low', 'normal', 'high', 'urgent']
+        && isOptionalString(data, 'adminResponse', 2000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Test connectivity probe ----
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // ---- Users (PII isolated to owner or admin) ----
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(userId) && isValidUserCreate(incoming(), userId);
+      allow update: if isSignedIn() && isValidId(userId) && (
+        isAdmin() || (
+          isOwner(userId)
+          && isValidUserUpdate(incoming())
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'photoURL', 'onboardingCompleted',
+            'preferredIndustry', 'preferredNameType',
+            'updatedAt', 'lastLoginAt'
+          ])
+          && incoming().uid == existing().uid
+          && incoming().role == existing().role
+          && incoming().subscriptionPlan == existing().subscriptionPlan
+          && incoming().subscriptionStatus == existing().subscriptionStatus
+          && incoming().accountStatus == existing().accountStatus
+          && incoming().createdAt == existing().createdAt
+        )
+      );
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // ---- Workspaces ----
+    match /workspaces/{workspaceId} {
+      allow get: if isValidId(workspaceId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(workspaceId) && isValidWorkspace(incoming())
+        && incoming().workspaceId == workspaceId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(workspaceId) && isValidWorkspace(incoming()) && (
+        isAdmin() || (
+          isOwner(existing().ownerId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'industry', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(workspaceId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // ---- Projects ----
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(projectId) && isValidProject(incoming())
+        && incoming().projectId == projectId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && get(/databases/$(database)/documents/workspaces/$(incoming().workspaceId)).data.ownerId == request.auth.uid;
+      allow update: if isSignedIn() && isValidId(projectId) && isValidProject(incoming()) && (
+        isAdmin() || (
+          isOwner(existing().ownerId)
+          && existing().status != 'completed'
+          && incoming().ownerId == existing().ownerId
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().projectId == existing().projectId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['projectName', 'industry', 'description', 'status', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(projectId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // ---- Generated Names ----
+    match /generated_names/{nameId} {
+      allow get: if isValidId(nameId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(nameId) && isValidGeneratedName(incoming())
+        && incoming().nameId == nameId
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(nameId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // ---- Research Reports ----
+    match /research_reports/{reportId} {
+      allow get: if isValidId(reportId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(reportId) && isValidResearchReport(incoming())
+        && incoming().reportId == reportId
+        && incoming().researchedAt == request.time;
+      allow delete: if isValidId(reportId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // ---- Comparisons ----
+    match /comparisons/{comparisonId} {
+      allow get: if isValidId(comparisonId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(comparisonId) && isValidComparison(incoming())
+        && incoming().comparisonId == comparisonId
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(comparisonId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // ---- Server/Admin-Only Billing & Quota Collections ----
+    match /subscriptions/{subscriptionId} {
+      allow get: if isValidId(subscriptionId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow write: if isAdmin();
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow write: if isAdmin();
+    }
+
+    match /refunds/{refundId} {
+      allow get: if isValidId(refundId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow write: if isAdmin();
+    }
+
+    match /usage/{usageId} {
+      allow get: if isValidId(usageId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow write: if isAdmin();
+    }
+
+    match /api_usage/{recordId} {
+      allow get: if isValidId(recordId) && isAdmin();
+      allow list: if isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // ---- Notifications ----
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isAdmin();
+      allow update: if isSignedIn() && isValidId(notificationId) && (
+        isAdmin() || (
+          isOwner(existing().ownerId)
+          && isValidNotificationUpdate(incoming())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+        )
+      );
+      allow delete: if isValidId(notificationId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // ---- Support Tickets ----
+    match /support_tickets/{ticketId} {
+      allow get: if isValidId(ticketId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(ticketId) && isValidSupportTicket(incoming())
+        && incoming().ticketId == ticketId
+        && incoming().status == 'open'
+        && !('adminResponse' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(ticketId) && isAdmin();
+      allow delete: if isValidId(ticketId) && isAdmin();
+    }
+
+    // ---- Audit Logs, Plan Configs & Admin Registry ----
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    match /plan_configs/{planId} {
+      allow get, list: if true;
+      allow write: if isAdmin();
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list, write: if isAdmin();
+    }
+  }
+}

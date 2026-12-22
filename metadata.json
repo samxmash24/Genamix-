@@ -1,0 +1,6 @@
+{
+  "name": "Genamix",
+  "description": "Find a name worth building around. AI naming intelligence SaaS combining Gemini name generation with live domain, social, trademark, and similarity research.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

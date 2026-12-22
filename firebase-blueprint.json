@@ -1,0 +1,275 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Private user account profile isolated per UID. Role and subscription fields are read-only for clients.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 512 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "subscriptionPlan": { "type": "string", "enum": ["free", "starter", "pro", "business"] },
+        "subscriptionStatus": { "type": "string", "enum": ["active", "trialing", "past_due", "grace_period", "renewal_required", "canceled", "expired"] },
+        "onboardingCompleted": { "type": "boolean" },
+        "accountStatus": { "type": "string", "enum": ["active", "suspended", "pending_deletion"] },
+        "preferredIndustry": { "type": "string", "maxLength": 120 },
+        "preferredNameType": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "lastLoginAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "subscriptionPlan", "subscriptionStatus", "onboardingCompleted", "accountStatus", "createdAt", "updatedAt"]
+    },
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Collaborative brand naming workspace owned by a user.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 500 },
+        "industry": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "ownerId", "name", "industry", "createdAt", "updatedAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Naming campaign project inside a workspace.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "industry": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 800 },
+        "status": { "type": "string", "enum": ["active", "archived", "completed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "workspaceId", "ownerId", "projectName", "industry", "status", "createdAt", "updatedAt"]
+    },
+    "GeneratedName": {
+      "title": "Generated Name",
+      "description": "AI-generated brand name candidate saved to a project.",
+      "type": "object",
+      "properties": {
+        "nameId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "explanation": { "type": "string", "maxLength": 1000 },
+        "namingStyle": { "type": "string", "maxLength": 60 },
+        "industry": { "type": "string", "maxLength": 120 },
+        "pronunciation": { "type": "string", "maxLength": 120 },
+        "positioning": { "type": "string", "maxLength": 500 },
+        "similarNotes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nameId", "ownerId", "projectId", "name", "explanation", "namingStyle", "createdAt"]
+    },
+    "ResearchReport": {
+      "title": "Research Report",
+      "description": "Evidence-based availability intelligence report for a candidate name with TTL cache metadata.",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "candidateName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "riskScore": { "type": "number" },
+        "riskCategory": { "type": "string", "enum": ["Low risk", "Moderate risk", "High risk", "Insufficient data"] },
+        "coveragePercentage": { "type": "number" },
+        "summary": { "type": "string", "maxLength": 1500 },
+        "researchedAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reportId", "ownerId", "projectId", "candidateName", "riskScore", "riskCategory", "coveragePercentage", "researchedAt", "expiresAt"]
+    },
+    "Comparison": {
+      "title": "Comparison",
+      "description": "Side-by-side comparison matrix for multiple candidate names.",
+      "type": "object",
+      "properties": {
+        "comparisonId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 120 },
+        "candidateNames": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["comparisonId", "ownerId", "projectId", "candidateNames", "createdAt"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "Server-managed DPO Pay by Network subscription record.",
+      "type": "object",
+      "properties": {
+        "subscriptionId": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "planId": { "type": "string", "enum": ["free", "starter", "pro", "business"] },
+        "provider": { "type": "string", "enum": ["dpo", "manual"] },
+        "paymentChannel": { "type": "string", "enum": ["hosted_choice", "card", "mtn_momo", "airtel_money"] },
+        "renewalMode": { "type": "string", "enum": ["card_recurring", "customer_approved_momo", "manual"] },
+        "dpoSubscriptionToken": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["active", "trialing", "past_due", "grace_period", "renewal_required", "canceled", "expired"] },
+        "billingCycle": { "type": "string", "enum": ["monthly", "annual"] }
+      },
+      "required": ["subscriptionId", "ownerId", "planId", "provider", "status"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Immutable idempotent DPO Pay by Network payment transaction record.",
+      "type": "object",
+      "properties": {
+        "paymentId": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "subscriptionId": { "type": "string", "maxLength": 128 },
+        "provider": { "type": "string", "enum": ["dpo"] },
+        "paymentChannel": { "type": "string", "enum": ["hosted_choice", "card", "mtn_momo", "airtel_money"] },
+        "companyRef": { "type": "string", "maxLength": 128 },
+        "transToken": { "type": "string", "maxLength": 160 },
+        "transRef": { "type": "string", "maxLength": 160 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "status": { "type": "string", "enum": ["pending", "succeeded", "failed", "canceled", "refunded"] },
+        "refundStatus": { "type": "string", "enum": ["none", "requested", "refunded", "failed"] },
+        "refundAmount": { "type": "number" }
+      },
+      "required": ["paymentId", "ownerId", "provider", "companyRef", "transToken", "amount", "currency", "status"]
+    },
+    "Refund": {
+      "title": "Refund",
+      "description": "Server-managed DPO refund tracking record linked to a verified payment.",
+      "type": "object",
+      "properties": {
+        "refundId": { "type": "string", "maxLength": 128 },
+        "paymentId": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "transToken": { "type": "string", "maxLength": 160 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["requested", "processing", "refunded", "failed", "rejected"] }
+      },
+      "required": ["refundId", "paymentId", "ownerId", "transToken", "amount", "currency", "status"]
+    },
+    "Usage": {
+      "title": "Usage",
+      "description": "Server-enforced monthly usage quota record per user and billing period.",
+      "type": "object",
+      "properties": {
+        "usageId": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "billingPeriod": { "type": "string", "maxLength": 32 },
+        "generationsUsed": { "type": "number" },
+        "researchChecksUsed": { "type": "number" },
+        "comparisonsUsed": { "type": "number" },
+        "exportsUsed": { "type": "number" }
+      },
+      "required": ["usageId", "ownerId", "billingPeriod", "generationsUsed", "researchChecksUsed", "comparisonsUsed", "exportsUsed"]
+    },
+    "ApiUsage": {
+      "title": "API Usage Log",
+      "description": "Server-written audit telemetry of API endpoints and response statuses.",
+      "type": "object",
+      "properties": {
+        "recordId": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "endpoint": { "type": "string", "maxLength": 200 },
+        "requestType": { "type": "string", "maxLength": 60 },
+        "responseStatus": { "type": "number" }
+      },
+      "required": ["recordId", "ownerId", "endpoint", "requestType", "responseStatus"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User notification entry.",
+      "type": "object",
+      "properties": {
+        "notificationId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 140 },
+        "message": { "type": "string", "maxLength": 600 },
+        "type": { "type": "string", "enum": ["info", "warning", "billing", "research", "support"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["notificationId", "ownerId", "title", "message", "type", "read", "createdAt"]
+    },
+    "SupportTicket": {
+      "title": "Support Ticket",
+      "description": "Customer support request linked to an authenticated user.",
+      "type": "object",
+      "properties": {
+        "ticketId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subject": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["open", "in_progress", "resolved", "closed"] },
+        "priority": { "type": "string", "enum": ["low", "normal", "high", "urgent"] },
+        "adminResponse": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ticketId", "ownerId", "subject", "message", "status", "priority", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "Audit Log",
+      "description": "Immutable admin and security event log.",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "maxLength": 128 },
+        "actorId": { "type": "string", "maxLength": 128 },
+        "action": { "type": "string", "maxLength": 120 },
+        "resource": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["logId", "actorId", "action", "resource"]
+    },
+    "PlanConfig": {
+      "title": "Plan Configuration",
+      "description": "Centralized configurable pricing and quota entitlement configuration.",
+      "type": "object",
+      "properties": {
+        "planId": { "type": "string", "enum": ["free", "starter", "pro", "business"] },
+        "monthlyPriceUsd": { "type": "number" },
+        "annualDiscountPercent": { "type": "number" },
+        "enabled": { "type": "boolean" }
+      },
+      "required": ["planId", "monthlyPriceUsd", "annualDiscountPercent", "enabled"]
+    },
+    "AdminRecord": {
+      "title": "Admin Record",
+      "description": "Trusted admin allowlist document keyed by UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "User", "description": "Private user account profiles." },
+    "/workspaces/{workspaceId}": { "schema": "Workspace", "description": "User workspaces." },
+    "/projects/{projectId}": { "schema": "Project", "description": "Naming projects inside workspaces." },
+    "/generated_names/{nameId}": { "schema": "GeneratedName", "description": "Saved AI generated candidate names." },
+    "/research_reports/{reportId}": { "schema": "ResearchReport", "description": "Saved modular research evidence reports." },
+    "/comparisons/{comparisonId}": { "schema": "Comparison", "description": "Saved candidate comparison matrices." },
+    "/subscriptions/{subscriptionId}": { "schema": "Subscription", "description": "Server-managed DPO subscription records." },
+    "/payments/{paymentId}": { "schema": "Payment", "description": "Verified idempotent DPO payment records." },
+    "/refunds/{refundId}": { "schema": "Refund", "description": "Server-managed DPO refund tracking records." },
+    "/usage/{usageId}": { "schema": "Usage", "description": "Monthly quota consumption records." },
+    "/api_usage/{recordId}": { "schema": "ApiUsage", "description": "Server-side API telemetry." },
+    "/notifications/{notificationId}": { "schema": "Notification", "description": "Per-user notifications." },
+    "/support_tickets/{ticketId}": { "schema": "SupportTicket", "description": "Customer support tickets." },
+    "/audit_logs/{logId}": { "schema": "AuditLog", "description": "Immutable audit trail." },
+    "/plan_configs/{planId}": { "schema": "PlanConfig", "description": "Configurable SaaS plan limits and pricing." },
+    "/admins/{adminUid}": { "schema": "AdminRecord", "description": "Trusted administrator UIDs." }
+  }
+}
