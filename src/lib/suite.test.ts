@@ -41,6 +41,11 @@ import {
   mapTavilyResultsToWebIntel,
   sanitizeWebResultUrl,
 } from './tavily';
+import {
+  extractFirebaseAuthCode,
+  formatFirebaseAuthError,
+  resolveFirebaseConfig,
+} from './firebaseAuthHelpers';
 
 // ---- Similarity Engine Tests ----
 test('normalizeBrandName strips spaces, case, and punctuation', () => {
@@ -385,3 +390,85 @@ test('mapTavilyResultsToWebIntel detects exact brand conflicts and strips unsafe
   assert.equal(empty.item.status, 'available');
   assert.equal(empty.item.resultCount, 0);
 });
+
+// ---- Firebase Auth & Config Resolver Tests ----
+const SAMPLE_BUNDLED_FIREBASE = {
+  projectId: 'gothic-vision-pg33w',
+  appId: '1:758767341226:web:bundled',
+  apiKey: 'AIzaSyBundledKey',
+  authDomain: 'gothic-vision-pg33w.firebaseapp.com',
+  firestoreDatabaseId: 'ai-studio-db',
+};
+
+test('resolveFirebaseConfig falls back cleanly when env vars are unset or partial', () => {
+  const empty = resolveFirebaseConfig({}, SAMPLE_BUNDLED_FIREBASE);
+  assert.equal(empty.source, 'bundled');
+  assert.equal(empty.config.projectId, 'gothic-vision-pg33w');
+  assert.equal(empty.databaseId, 'ai-studio-db');
+  assert.deepEqual(empty.missingRequiredEnvKeys, []);
+
+  const partial = resolveFirebaseConfig(
+    {
+      VITE_FIREBASE_PROJECT_ID: 'my-prod-project',
+      VITE_FIREBASE_AUTH_DOMAIN: 'my-prod-project.firebaseapp.com',
+    },
+    SAMPLE_BUNDLED_FIREBASE
+  );
+  assert.equal(partial.source, 'bundled');
+  assert.equal(partial.config.projectId, 'gothic-vision-pg33w');
+  assert.deepEqual(partial.missingRequiredEnvKeys, [
+    'VITE_FIREBASE_API_KEY',
+    'VITE_FIREBASE_APP_ID',
+  ]);
+});
+
+test('resolveFirebaseConfig applies complete VITE_FIREBASE_* override and defaults databaseId to (default)', () => {
+  const envResolved = resolveFirebaseConfig(
+    {
+      VITE_FIREBASE_API_KEY: ' AIzaSyProdKey ',
+      VITE_FIREBASE_AUTH_DOMAIN: 'genamix-prod.firebaseapp.com',
+      VITE_FIREBASE_PROJECT_ID: 'genamix-prod',
+      VITE_FIREBASE_APP_ID: '1:123456:web:prod',
+      VITE_FIREBASE_STORAGE_BUCKET: 'genamix-prod.firebasestorage.app',
+    },
+    SAMPLE_BUNDLED_FIREBASE
+  );
+  assert.equal(envResolved.source, 'env');
+  assert.equal(envResolved.config.projectId, 'genamix-prod');
+  assert.equal(envResolved.config.apiKey, 'AIzaSyProdKey');
+  assert.equal(envResolved.databaseId, '(default)');
+  assert.equal(envResolved.config.storageBucket, 'genamix-prod.firebasestorage.app');
+  assert.deepEqual(envResolved.missingRequiredEnvKeys, []);
+});
+
+test('formatFirebaseAuthError maps unauthorized-domain and common auth error codes clearly', () => {
+  assert.equal(
+    extractFirebaseAuthCode(new Error('Firebase: Error (auth/unauthorized-domain).')),
+    'auth/unauthorized-domain'
+  );
+  const unauthMsg = formatFirebaseAuthError(
+    { code: 'auth/unauthorized-domain', message: 'Firebase: Error (auth/unauthorized-domain).' },
+    { hostname: 'genamix.vercel.app', projectId: 'gothic-vision-pg33w' }
+  );
+  assert.match(unauthMsg, /genamix\.vercel\.app/);
+  assert.match(unauthMsg, /gothic-vision-pg33w/);
+  assert.match(unauthMsg, /Authorized domains/);
+
+  assert.match(
+    formatFirebaseAuthError({ code: 'auth/popup-blocked' }),
+    /popup was blocked/i
+  );
+  assert.match(
+    formatFirebaseAuthError({ code: 'auth/popup-closed-by-user' }),
+    /canceled/i
+  );
+  assert.match(
+    formatFirebaseAuthError({ code: 'auth/operation-not-allowed' }, { projectId: 'gothic-vision-pg33w' }),
+    /not enabled/i
+  );
+  assert.match(
+    formatFirebaseAuthError({ code: 'auth/invalid-credential' }),
+    /Invalid email or password/i
+  );
+});
+

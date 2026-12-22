@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { X, ArrowRight, CheckCircle2 } from 'lucide-react';
 import {
   auth,
+  activeFirebaseProjectId,
+  activeFirebaseAuthDomain,
   googleProvider,
   signInWithPopup,
   signInWithEmailAndPassword,
@@ -10,6 +12,7 @@ import {
   sendPasswordResetEmail,
   updateProfile,
 } from '../lib/firebase';
+import { formatFirebaseAuthError } from '../lib/firebaseAuthHelpers';
 import { useApp } from '../context/AppContext';
 import { trackConversionEvent } from '../lib/analytics';
 
@@ -58,7 +61,13 @@ export function AuthOnboardingModal() {
         setView('app');
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Google sign-in failed.');
+      setError(
+        formatFirebaseAuthError(err, {
+          hostname: typeof window !== 'undefined' ? window.location.hostname : undefined,
+          projectId: activeFirebaseProjectId,
+          authDomain: activeFirebaseAuthDomain,
+        })
+      );
     } finally {
       setBusy(false);
     }
@@ -93,8 +102,13 @@ export function AuthOnboardingModal() {
         }
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Authentication failed.';
-      setError(msg.replace('Firebase: ', ''));
+      setError(
+        formatFirebaseAuthError(err, {
+          hostname: typeof window !== 'undefined' ? window.location.hostname : undefined,
+          projectId: activeFirebaseProjectId,
+          authDomain: activeFirebaseAuthDomain,
+        })
+      );
     } finally {
       setBusy(false);
     }
@@ -330,16 +344,40 @@ export function AuthOnboardingModal() {
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 pt-2">
               {mode === 'signup' ? (
-                <button type="button" onClick={() => setMode('login')} className="hover:underline">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError('');
+                    setNotice('');
+                    setMode('login');
+                  }}
+                  className="hover:underline"
+                >
                   Already have an account? Sign in
                 </button>
               ) : (
-                <button type="button" onClick={() => setMode('signup')} className="hover:underline">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError('');
+                    setNotice('');
+                    setMode('signup');
+                  }}
+                  className="hover:underline"
+                >
                   Need an account? Sign up
                 </button>
               )}
               {mode !== 'reset' && (
-                <button type="button" onClick={() => setMode('reset')} className="hover:underline">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError('');
+                    setNotice('');
+                    setMode('reset');
+                  }}
+                  className="hover:underline"
+                >
                   Forgot password?
                 </button>
               )}

@@ -1,4 +1,4 @@
-import { initializeApp } from 'firebase/app';
+import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
   getAuth,
   GoogleAuthProvider,
@@ -16,12 +16,36 @@ import {
   doc,
   getDocFromServer,
 } from 'firebase/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
+import bundledFirebaseConfig from '../../firebase-applet-config.json';
+import { resolveFirebaseConfig } from './firebaseAuthHelpers';
 
-const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+const resolvedFirebase = resolveFirebaseConfig(
+  {
+    VITE_FIREBASE_API_KEY: import.meta.env.VITE_FIREBASE_API_KEY,
+    VITE_FIREBASE_AUTH_DOMAIN: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+    VITE_FIREBASE_PROJECT_ID: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+    VITE_FIREBASE_APP_ID: import.meta.env.VITE_FIREBASE_APP_ID,
+    VITE_FIREBASE_FIRESTORE_DATABASE_ID: import.meta.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID,
+    VITE_FIREBASE_STORAGE_BUCKET: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+    VITE_FIREBASE_MESSAGING_SENDER_ID: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+    VITE_FIREBASE_MEASUREMENT_ID: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
+  },
+  bundledFirebaseConfig
+);
+
+if (resolvedFirebase.missingRequiredEnvKeys.length > 0) {
+  console.warn(
+    `[Genamix Firebase] Partial VITE_FIREBASE_* configuration detected; falling back to bundled project "${resolvedFirebase.config.projectId}". Missing: ${resolvedFirebase.missingRequiredEnvKeys.join(', ')}`
+  );
+}
+
+const app = getApps().length > 0 ? getApp() : initializeApp(resolvedFirebase.config);
+export const activeFirebaseProjectId = resolvedFirebase.config.projectId;
+export const activeFirebaseAuthDomain = resolvedFirebase.config.authDomain;
+export const db = getFirestore(app, resolvedFirebase.databaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export enum OperationType {
   CREATE = 'create',

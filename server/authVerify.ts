@@ -1,9 +1,17 @@
 import crypto from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';
 
-const PROJECT_ID = 'gothic-vision-pg33w';
+const DEFAULT_PROJECT_ID = 'gothic-vision-pg33w';
 const CERT_URL =
   'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+
+function getActiveProjectId(): string {
+  return (
+    process.env.FIREBASE_PROJECT_ID?.trim() ||
+    process.env.VITE_FIREBASE_PROJECT_ID?.trim() ||
+    DEFAULT_PROJECT_ID
+  );
+}
 
 let cachedCerts: { certs: Record<string, string>; expiresAt: number } | null = null;
 
@@ -75,9 +83,10 @@ export async function verifyFirebaseIdToken(
       iat?: number;
     };
 
+    const projectId = getActiveProjectId();
     const nowSec = Math.floor(Date.now() / 1000);
-    if (payload.aud !== PROJECT_ID) return null;
-    if (payload.iss !== `https://securetoken.google.com/${PROJECT_ID}`) return null;
+    if (payload.aud !== projectId) return null;
+    if (payload.iss !== `https://securetoken.google.com/${projectId}`) return null;
     if (!payload.sub || payload.sub.length > 128) return null;
     if (!payload.exp || payload.exp < nowSec) return null;
 
